@@ -26,6 +26,7 @@ from leanclient.aio import (  # noqa: E402
     AsyncLeanLSPClient,
     LeanRequestCancelled,
     LeanRequestTimeout,
+    LeanRpcError,
     LeanTransportError,
 )
 from leanclient.aio.transport import LspTransport  # noqa: E402
@@ -297,6 +298,36 @@ def test_client_open_update_barrier_against_fake(tmp_path: Path):
         report2 = await client.diagnostics("Foo.lean")
         assert report2.version == 2
         await client.close()
+
+    asyncio.run(run())
+
+
+def _unstarted_client(tmp_path: Path, scenario: str) -> AsyncLeanLSPClient:
+    return AsyncLeanLSPClient(
+        str(tmp_path), server_command=[sys.executable, FAKE, scenario]
+    )
+
+
+def test_client_start_error_kills_server(tmp_path: Path):
+    """A failed initialize must surface typed and not leave the server running."""
+
+    async def run():
+        client = _unstarted_client(tmp_path, "init_error")
+        with pytest.raises(LeanRpcError, match="init failed"):
+            await client.start()
+        assert client._transport._proc.returncode is not None
+
+    asyncio.run(run())
+
+
+def test_client_start_cancellation_kills_server(tmp_path: Path):
+    """Cancelling start() during initialize must not leave the server running."""
+
+    async def run():
+        client = _unstarted_client(tmp_path, "init_hang")
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(client.start(), timeout=0.5)
+        assert client._transport._proc.returncode is not None
 
     asyncio.run(run())
 
