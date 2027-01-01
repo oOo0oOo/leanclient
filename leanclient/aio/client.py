@@ -187,6 +187,13 @@ class AsyncLeanLSPClient:
                     "(unsupported)."
                 )
         await self._transport.start()
+        try:
+            await self._initialize()
+        except BaseException:  # also cancellation, e.g. by asyncio.wait_for
+            await self.close()
+            raise
+
+    async def _initialize(self) -> None:
         await self._transport.request(
             "initialize",
             {

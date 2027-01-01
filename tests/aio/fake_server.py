@@ -109,6 +109,11 @@ def main() -> None:
 
         # --- requests ---------------------------------------------------
         if method == "initialize":
+            if SCENARIO == "init_hang":
+                continue
+            if SCENARIO == "init_error":
+                respond(msg_id, error={"code": -32603, "message": "init failed"})
+                continue
             respond(msg_id, result={"capabilities": {}})
             continue
 
